@@ -1,0 +1,36 @@
+# Virtual environments
+venv/
+env/
+.venv
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# Egg info
+*.egg-info/
+build/
+dist/
+
+# Project specific
+data/
+*.xlsx
+*.csv

@@ -1,0 +1,27 @@
+# Example configuration for data-synthesizer
+privacy_level: medium
+seed: 42
+formula_behavior: preserve
+include_hidden_sheets: false
+preserve_dates: true
+anonymize_embedded_numbers: true
+recalculate_totals: false
+preserve_columns:
+  - OrderDate
+  - InvoiceDate
+exclude_patterns:
+  - "*_date"
+  - "*_timestamp"
+preserve_detected_types:
+  - date
+  - datetime
+id_columns:
+  - CustomerID
+  - OrderID
+skip_sheets:
+  - "Notes"
+skip_ranges:
+  - "Sheet1!A1:B3"
+type_overrides:
+  Amount: amount
+  Quantity: quantity

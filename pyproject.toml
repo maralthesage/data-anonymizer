@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "data-synthesizer"
+version = "0.1.0"
+description = "CLI tool to anonymize and synthesize numeric values in messy tabular data."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+authors = [{name = "Data Synthesizer"}]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Topic :: Utilities",
+    "Intended Audience :: Developers"
+]
+
+dependencies = [
+    "pandas>=1.5",
+    "openpyxl>=3.0",
+    "numpy>=1.23",
+    "PyYAML>=6.0",
+    "typer>=0.9",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["data_synthesizer*"]
+
+[project.scripts]
+data-synthesizer = "data_synthesizer.cli:app"
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-q"
+python_files = "test_*.py"
+
+[tool.coverage.run]
+branch = true
+source = ["data_synthesizer"]

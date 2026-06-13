@@ -1,0 +1,6 @@
+pandas>=1.5
+openpyxl>=3.0
+numpy>=1.23
+PyYAML>=6.0
+typer>=0.9
+pytest>=6.0
