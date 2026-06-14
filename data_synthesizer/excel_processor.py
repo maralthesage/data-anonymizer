@@ -9,6 +9,7 @@ from openpyxl.cell.cell import MergedCell
 
 from .config import Config
 from .detectors import infer_semantic_type, safe_header_name
+from .pii_synthesizer import PiiSynthesizer, PiiSynthesisState, should_anonymize_pii_type
 from .reporting import Report
 from .synthesizers import ColumnSynthesisState, NumericSynthesizer
 from .utils import matches_pattern
@@ -77,6 +78,7 @@ def anonymize_excel(input_path: Path, output_path: Path, config: Config) -> Repo
         wb_values = load_workbook(input_path, data_only=True)
     report = Report(source=str(input_path), output=str(output_path), file_type="excel")
     synthesizer = NumericSynthesizer(config)
+    pii_synthesizer = PiiSynthesizer(config)
 
     for sheet_name in wb.sheetnames:
         sheet = wb[sheet_name]
@@ -90,6 +92,7 @@ def anonymize_excel(input_path: Path, output_path: Path, config: Config) -> Repo
         column_values = _collect_column_values(stats_sheet, header_row)
         semantic_types: dict[int, str] = {}
         column_states: dict[int, ColumnSynthesisState] = {}
+        pii_states: dict[int, PiiSynthesisState] = {}
         preserved_columns: set[int] = set()
         for idx, header in enumerate(header_names, start=1):
             semantic_type = infer_semantic_type(header, pd.Series(column_values.get(idx, [])), config.type_overrides)
@@ -100,6 +103,7 @@ def anonymize_excel(input_path: Path, output_path: Path, config: Config) -> Repo
                 preserved_columns.add(idx)
                 report.preserved_columns.append(f"{sheet_name}.{header or f'column_{idx}'}")
             column_states[idx] = synthesizer.create_column_state(pd.Series(column_values.get(idx, [])), semantic_type)
+            pii_states[idx] = pii_synthesizer.create_state(semantic_type)
 
         for row in sheet.iter_rows(min_row=header_row + 1, max_row=sheet.max_row):
             for cell in row:
@@ -123,16 +127,51 @@ def anonymize_excel(input_path: Path, output_path: Path, config: Config) -> Repo
                     if cell_value is None:
                         cell.value = None
                         continue
-                    state = column_states.get(col_idx, ColumnSynthesisState(semantic_type=semantic_type, stats=None))
-                    cell.value = synthesizer.synthesize_scalar_with_state(cell_value, state)
+                    numeric_state = column_states.get(col_idx, ColumnSynthesisState(semantic_type=semantic_type, stats=None))
+                    pii_state = pii_states.get(col_idx, pii_synthesizer.create_state(semantic_type))
+                    cell.value = _synthesize_cell_value(
+                        cell_value,
+                        semantic_type,
+                        config,
+                        synthesizer,
+                        numeric_state,
+                        pii_synthesizer,
+                        pii_state,
+                    )
                     continue
                 if cell.value is None:
                     continue
                 cell_value = cell.value
-                state = column_states.get(col_idx, ColumnSynthesisState(semantic_type=semantic_type, stats=None))
-                cell.value = synthesizer.synthesize_scalar_with_state(cell_value, state)
+                numeric_state = column_states.get(col_idx, ColumnSynthesisState(semantic_type=semantic_type, stats=None))
+                pii_state = pii_states.get(col_idx, pii_synthesizer.create_state(semantic_type))
+                cell.value = _synthesize_cell_value(
+                    cell_value,
+                    semantic_type,
+                    config,
+                    synthesizer,
+                    numeric_state,
+                    pii_synthesizer,
+                    pii_state,
+                )
         for idx, header in enumerate(header_names, start=1):
             report.add_column_summary(header or f"column_{idx}", semantic_types.get(idx, "generic_numeric"), len(column_values.get(idx, [])))
     wb.save(output_path)
     report.status = "completed"
     return report
+
+
+def _synthesize_cell_value(
+    value: Any,
+    semantic_type: str,
+    config: Config,
+    numeric_synthesizer: NumericSynthesizer,
+    numeric_state: ColumnSynthesisState,
+    pii_synthesizer: PiiSynthesizer,
+    pii_state: PiiSynthesisState,
+) -> Any:
+    if should_anonymize_pii_type(semantic_type, config):
+        synthesized = pii_synthesizer.synthesize_scalar(value, pii_state)
+        if semantic_type == "text" and config.anonymize_embedded_numbers:
+            return numeric_synthesizer.synthesize_scalar_with_state(synthesized, numeric_state)
+        return synthesized
+    return numeric_synthesizer.synthesize_scalar_with_state(value, numeric_state)

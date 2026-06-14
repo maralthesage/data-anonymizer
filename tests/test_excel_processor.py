@@ -98,3 +98,29 @@ def test_excel_preserves_repeated_values_types_and_number_formats(tmp_path: Path
     assert out_sheet["B3"].number_format == "$#,##0.00"
     assert out_sheet["C2"].value == out_sheet["C3"].value
     assert re.search(r"\$\d{1,3}(?:,\d{3})*\.\d{2}", out_sheet["C2"].value)
+
+
+def test_excel_optional_pii_anonymization(tmp_path: Path):
+    workbook_path = tmp_path / "people.xlsx"
+    wb = Workbook()
+    sheet = wb.active
+    sheet.append(["FullName", "Email", "Address", "Notes"])
+    sheet.append(["Ada Lovelace", "ada@example.com", "1 Secret Street", "Call ada@example.com about 100"])
+    sheet.append(["Ada Lovelace", "ada@example.com", "1 Secret Street", "Call ada@example.com about 100"])
+    wb.save(workbook_path)
+
+    unchanged_path = tmp_path / "people_unchanged.xlsx"
+    anonymize_excel(workbook_path, unchanged_path, Config(seed=14))
+    unchanged = load_workbook(unchanged_path, data_only=True).active
+    assert unchanged["A2"].value == "Ada Lovelace"
+    assert unchanged["B2"].value == "ada@example.com"
+
+    output_path = tmp_path / "people_out.xlsx"
+    anonymize_excel(workbook_path, output_path, Config(seed=14, anonymize_pii=True))
+    out_sheet = load_workbook(output_path, data_only=True).active
+    assert out_sheet["A2"].value == out_sheet["A3"].value
+    assert out_sheet["A2"].value != "Ada Lovelace"
+    assert out_sheet["B2"].value != "ada@example.com"
+    assert out_sheet["C2"].value != "1 Secret Street"
+    assert "ada@example.com" not in out_sheet["D2"].value
+    assert "100" not in out_sheet["D2"].value

@@ -56,3 +56,37 @@ def test_csv_preserves_repeated_values_and_number_formats(tmp_path: Path):
     assert re.fullmatch(r"\d+\.\d{2}", df.loc[0, "Price"])
     assert df.loc[0, "Note"] == df.loc[1, "Note"]
     assert re.search(r"\$\d{1,3}(?:,\d{3})*\.\d{2}", df.loc[0, "Note"])
+
+
+def test_csv_pii_anonymization_is_opt_in(tmp_path: Path):
+    csv_path = tmp_path / "people.csv"
+    csv_path.write_text("FullName,Email,Amount\nAda Lovelace,ada@example.com,100\n")
+
+    output_path = tmp_path / "people_out.csv"
+    anonymize_csv(csv_path, output_path, Config(seed=11))
+    df = pd.read_csv(output_path, dtype=str)
+
+    assert df.loc[0, "FullName"] == "Ada Lovelace"
+    assert df.loc[0, "Email"] == "ada@example.com"
+    assert df.loc[0, "Amount"] != "100"
+
+
+def test_csv_anonymizes_enabled_pii_types_and_respects_exclusions(tmp_path: Path):
+    csv_path = tmp_path / "people.csv"
+    csv_path.write_text(
+        "FullName,Email,Address,Notes\n"
+        'Ada Lovelace,ada@example.com,"1 Secret Street","Email ada@example.com, revenue 100"\n'
+        'Ada Lovelace,ada@example.com,"1 Secret Street","Email ada@example.com, revenue 100"\n'
+    )
+
+    output_path = tmp_path / "people_out.csv"
+    config = Config(seed=11, anonymize_pii=True, exclude_pii_types=["email"])
+    anonymize_csv(csv_path, output_path, config)
+    df = pd.read_csv(output_path, dtype=str)
+
+    assert df.loc[0, "FullName"] == df.loc[1, "FullName"]
+    assert df.loc[0, "FullName"] != "Ada Lovelace"
+    assert df.loc[0, "Email"] == "ada@example.com"
+    assert df.loc[0, "Address"] != "1 Secret Street"
+    assert "ada@example.com" in df.loc[0, "Notes"]
+    assert "100" not in df.loc[0, "Notes"]

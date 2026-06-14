@@ -26,11 +26,16 @@ def build_config(
     config_path: Optional[Path],
     privacy: Optional[str],
     seed: Optional[int],
-    formula_behavior: str,
-    include_hidden_sheets: bool,
-    preserve_dates: bool,
-    anonymize_embedded_numbers: bool,
-    preserve_numeric_ids: bool,
+    formula_behavior: Optional[str],
+    include_hidden_sheets: Optional[bool],
+    preserve_dates: Optional[bool],
+    anonymize_embedded_numbers: Optional[bool],
+    anonymize_pii: Optional[bool],
+    pii_types: list[str],
+    exclude_pii_types: list[str],
+    pii_text_mode: Optional[str],
+    preserve_email_domain: Optional[bool],
+    preserve_numeric_ids: Optional[bool],
     preserve_columns: list[str],
     preserve_types: list[str],
 ) -> Config:
@@ -41,11 +46,26 @@ def build_config(
         config.privacy_level = privacy
     if seed is not None:
         config.seed = seed
-    config.formula_behavior = formula_behavior
-    config.include_hidden_sheets = include_hidden_sheets
-    config.preserve_dates = preserve_dates
-    config.anonymize_embedded_numbers = anonymize_embedded_numbers
-    config.preserve_numeric_ids = preserve_numeric_ids
+    if formula_behavior is not None:
+        config.formula_behavior = formula_behavior
+    if include_hidden_sheets is not None:
+        config.include_hidden_sheets = include_hidden_sheets
+    if preserve_dates is not None:
+        config.preserve_dates = preserve_dates
+    if anonymize_embedded_numbers is not None:
+        config.anonymize_embedded_numbers = anonymize_embedded_numbers
+    if anonymize_pii is not None:
+        config.anonymize_pii = anonymize_pii
+    if pii_types:
+        config.pii_types = pii_types
+    if exclude_pii_types:
+        config.exclude_pii_types = exclude_pii_types
+    if pii_text_mode is not None:
+        config.pii_text_mode = pii_text_mode
+    if preserve_email_domain is not None:
+        config.preserve_email_domain = preserve_email_domain
+    if preserve_numeric_ids is not None:
+        config.preserve_numeric_ids = preserve_numeric_ids
     config.preserve_columns_cli = preserve_columns
     config.preserve_types_cli = preserve_types
     return config
@@ -55,17 +75,22 @@ def build_config(
 def anonymize(
     input_path: Path = typer.Argument(..., exists=True, readable=True),
     output: Optional[Path] = typer.Option(None, "-o", "--output", help="Path to write the anonymized file."),
-    privacy: str = typer.Option("medium", "--privacy", help="Privacy strength: low, medium, high."),
-    seed: int = typer.Option(0, "--seed", help="Random seed for reproducible synthesis."),
+    privacy: Optional[str] = typer.Option(None, "--privacy", help="Privacy strength: low, medium, high."),
+    seed: Optional[int] = typer.Option(None, "--seed", help="Random seed for reproducible synthesis."),
     config: Optional[Path] = typer.Option(None, "--config", exists=True, readable=True, help="YAML config file."),
     report: Optional[Path] = typer.Option(None, "--report", help="Path to write JSON report."),
-    include_hidden_sheets: bool = typer.Option(False, "--include-hidden-sheets", help="Process hidden Excel sheets."),
-    formula_behavior: str = typer.Option("preserve", "--formula-behavior", help="Formula handling: preserve, replace_values, remove."),
+    include_hidden_sheets: Optional[bool] = typer.Option(None, "--include-hidden-sheets/--no-include-hidden-sheets", help="Process hidden Excel sheets."),
+    formula_behavior: Optional[str] = typer.Option(None, "--formula-behavior", help="Formula handling: preserve, replace_values, remove."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Do not write output file."),
     verbose: bool = typer.Option(False, "--verbose", help="Verbose logging."),
-    preserve_dates: bool = typer.Option(True, "--preserve-dates/--no-preserve-dates", help="Preserve date fields by default."),
-    anonymize_embedded_numbers: bool = typer.Option(True, "--anonymize-embedded-numbers/--no-anonymize-embedded-numbers", help="Anonymize numeric substrings inside text."),
-    preserve_numeric_ids: bool = typer.Option(False, "--preserve-numeric-ids", help="Preserve numeric ID values unchanged."),
+    preserve_dates: Optional[bool] = typer.Option(None, "--preserve-dates/--no-preserve-dates", help="Preserve date fields by default."),
+    anonymize_embedded_numbers: Optional[bool] = typer.Option(None, "--anonymize-embedded-numbers/--no-anonymize-embedded-numbers", help="Anonymize numeric substrings inside text."),
+    anonymize_pii: Optional[bool] = typer.Option(None, "--anonymize-pii/--no-anonymize-pii", help="Enable optional name, email, phone, address, organization, and text PII anonymization."),
+    pii_type: list[str] = typer.Option([], "--pii-type", help="PII semantic type to anonymize when --anonymize-pii is enabled. Repeatable."),
+    exclude_pii_type: list[str] = typer.Option([], "--exclude-pii-type", help="PII semantic type to leave unchanged even when --anonymize-pii is enabled. Repeatable."),
+    pii_text_mode: Optional[str] = typer.Option(None, "--pii-text-mode", help="Free-text handling: redact or synthesize."),
+    preserve_email_domain: Optional[bool] = typer.Option(None, "--preserve-email-domain/--no-preserve-email-domain", help="Preserve original email domains while anonymizing local parts."),
+    preserve_numeric_ids: Optional[bool] = typer.Option(None, "--preserve-numeric-ids/--no-preserve-numeric-ids", help="Preserve numeric ID values unchanged."),
     preserve_column: list[str] = typer.Option([], "--preserve-column", help="Explicit column name to preserve."),
     preserve_type: list[str] = typer.Option([], "--preserve-type", help="Explicit semantic type to preserve."),
 ):
@@ -78,6 +103,11 @@ def anonymize(
         include_hidden_sheets=include_hidden_sheets,
         preserve_dates=preserve_dates,
         anonymize_embedded_numbers=anonymize_embedded_numbers,
+        anonymize_pii=anonymize_pii,
+        pii_types=pii_type,
+        exclude_pii_types=exclude_pii_type,
+        pii_text_mode=pii_text_mode,
+        preserve_email_domain=preserve_email_domain,
         preserve_numeric_ids=preserve_numeric_ids,
         preserve_columns=preserve_column,
         preserve_types=preserve_type,

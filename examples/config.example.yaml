@@ -5,6 +5,17 @@ formula_behavior: preserve
 include_hidden_sheets: false
 preserve_dates: true
 anonymize_embedded_numbers: true
+anonymize_pii: false
+pii_types:
+  - name
+  - email
+  - phone
+  - address
+  - organization
+  - text
+exclude_pii_types: []
+pii_text_mode: redact
+preserve_email_domain: false
 recalculate_totals: false
 preserve_columns:
   - OrderDate
@@ -25,3 +36,6 @@ skip_ranges:
 type_overrides:
   Amount: amount
   Quantity: quantity
+  ContactName: name
+  ContactEmail: email
+  ShippingAddress: address

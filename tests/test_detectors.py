@@ -29,3 +29,12 @@ def test_infer_semantic_type_from_column_name():
     assert infer_semantic_type("Revenue", pd.Series([100, 200])) == "amount"
     assert infer_semantic_type("Qty", pd.Series([1, 2, 3])) == "quantity"
     assert infer_semantic_type("ProfitMargin", pd.Series([10, 20])) == "percentage"
+
+
+def test_infer_pii_semantic_types_from_column_names_and_values():
+    assert infer_semantic_type("FullName", pd.Series(["Ada Lovelace"])) == "name"
+    assert infer_semantic_type("Email", pd.Series(["ada@example.com"])) == "email"
+    assert infer_semantic_type("PhoneNumber", pd.Series(["+1 555 123 4567"])) == "phone"
+    assert infer_semantic_type("StreetAddress", pd.Series(["1 Main Street"])) == "address"
+    assert infer_semantic_type("Notes", pd.Series(["Call ada@example.com"])) == "text"
+    assert infer_semantic_type("Contact", pd.Series(["ada@example.com"])) == "email"

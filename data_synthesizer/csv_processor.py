@@ -7,6 +7,7 @@ import pandas as pd
 
 from .config import Config
 from .detectors import infer_semantic_type
+from .pii_synthesizer import PiiSynthesizer, should_anonymize_pii_type
 from .reporting import Report
 from .synthesizers import NumericSynthesizer
 from .utils import detect_delimiter, matches_pattern
@@ -32,6 +33,7 @@ def anonymize_csv(input_path: Path, output_path: Path, config: Config) -> Report
     delimiter = detect_delimiter(input_path)
     df = pd.read_csv(input_path, delimiter=delimiter, dtype=str, keep_default_na=False, na_values=[""])
     synthesizer = NumericSynthesizer(config)
+    pii_synthesizer = PiiSynthesizer(config)
     report = Report(source=str(input_path), output=str(output_path), file_type="csv")
     report.sheet_names = ["csv"]
 
@@ -43,7 +45,12 @@ def anonymize_csv(input_path: Path, output_path: Path, config: Config) -> Report
             report.preserved_columns.append(column)
             continue
         before_count = df[column].notna().sum()
-        df[column] = synthesizer.synthesize_series(df[column], semantic_type)
+        if should_anonymize_pii_type(semantic_type, config):
+            df[column] = pii_synthesizer.synthesize_series(df[column], semantic_type)
+            if semantic_type == "text" and config.anonymize_embedded_numbers:
+                df[column] = synthesizer.synthesize_series(df[column], "generic_numeric")
+        else:
+            df[column] = synthesizer.synthesize_series(df[column], semantic_type)
         report.add_column_summary(column, semantic_type, before_count)
 
     df.to_csv(output_path, index=False, sep=delimiter)
