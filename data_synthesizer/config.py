@@ -15,6 +15,11 @@ class Config:
     include_hidden_sheets: bool = False
     preserve_dates: bool = True
     anonymize_embedded_numbers: bool = True
+    anonymize_pii: bool = False
+    pii_types: list[str] = field(default_factory=lambda: ["name", "email", "phone", "address", "organization", "text"])
+    exclude_pii_types: list[str] = field(default_factory=list)
+    pii_text_mode: str = "redact"
+    preserve_email_domain: bool = False
     recalculate_totals: bool = False
     preserve_columns: list[str] = field(default_factory=list)
     exclude_patterns: list[str] = field(default_factory=list)
@@ -61,6 +66,11 @@ def create_default_config(path: Path) -> None:
         "include_hidden_sheets": DEFAULT_CONFIG.include_hidden_sheets,
         "preserve_dates": DEFAULT_CONFIG.preserve_dates,
         "anonymize_embedded_numbers": DEFAULT_CONFIG.anonymize_embedded_numbers,
+        "anonymize_pii": DEFAULT_CONFIG.anonymize_pii,
+        "pii_types": DEFAULT_CONFIG.pii_types,
+        "exclude_pii_types": DEFAULT_CONFIG.exclude_pii_types,
+        "pii_text_mode": DEFAULT_CONFIG.pii_text_mode,
+        "preserve_email_domain": DEFAULT_CONFIG.preserve_email_domain,
         "recalculate_totals": DEFAULT_CONFIG.recalculate_totals,
         "preserve_columns": DEFAULT_CONFIG.preserve_columns,
         "exclude_patterns": DEFAULT_CONFIG.exclude_patterns,
